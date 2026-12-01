@@ -46,7 +46,7 @@ class EESmartHubDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Host]]):
             # Sort so a present entry wins if the router lists a MAC twice.
             return {
                 host.mac_address: host
-                for host in sorted(hosts, key=lambda h: h.active and h.connected)
+                for host in sorted(hosts, key=lambda h: h.online)
             }
         except AuthenticationError as err:
             raise ConfigEntryAuthFailed(

@@ -33,7 +33,14 @@ def mock_client() -> Generator[MagicMock]:
         client = MagicMock()
         client.validate_connection = AsyncMock(return_value=SERIAL)
         client.get_hosts = AsyncMock(
-            return_value=[Host(mac_address=MAC, ip_address="192.168.1.20", active=True)]
+            return_value=[
+                Host(
+                    mac_address=MAC,
+                    ip_address="192.168.1.20",
+                    active=True,
+                    connected=True,
+                )
+            ]
         )
         init_cls.return_value = client
         flow_cls.return_value = client

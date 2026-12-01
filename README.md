@@ -26,11 +26,11 @@ A [Home Assistant](https://www.home-assistant.io/) custom integration for EE Sma
 
 ## How It Works
 
-The integration polls your EE SmartHub router every 30 seconds over your local network. It fetches the serial number via HTTPS, then queries connected devices using USP over MQTT. No cloud services are involved — all communication stays on your LAN.
+The integration polls your EE SmartHub router every 30 seconds over your local network. It fetches the serial number via HTTPS, then queries the host table and the router's network map using USP over MQTT, and treats a device as present only if the router marks it active and it is in the network map. No cloud services are involved — all communication stays on your LAN.
 
 - **New devices** are automatically discovered on each poll — no reload needed.
 - **Removed devices** (deleted from the router) are automatically cleaned up from the entity registry.
-- Devices remain marked as "home" for 5 minutes after they were last seen active, preventing rapid toggling between home and away states.
+- Devices remain marked as "home" for 10 minutes after they were last seen on the network, preventing rapid toggling between home and away states.
 
 ## Disclaimer
 

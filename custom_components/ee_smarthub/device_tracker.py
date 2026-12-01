@@ -125,12 +125,10 @@ class EESmartHubScannerEntity(
 
     def _update_last_seen(self) -> None:
         # Ignore stale data kept after a failed update.
-        # `active` alone can stay set after a device has left.
         if (
             self.coordinator.last_update_success
             and (host := self._host)
-            and host.active
-            and host.connected
+            and host.online
         ):
             self._set_last_seen()
 

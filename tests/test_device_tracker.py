@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from unittest.mock import MagicMock
 
-from ee_smarthub import Host, SmartHubError
+from ee_smarthub import Host, ProtocolError
 from freezegun.api import FrozenDateTimeFactory
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -93,13 +93,13 @@ async def test_consider_home_expiry(
     assert hass.states.get(entity.entity_id).state == STATE_NOT_HOME
 
 
-async def test_active_but_unconnected_device_expires(
+async def test_active_device_missing_from_network_map_expires(
     hass: HomeAssistant,
     mock_client: MagicMock,
     mock_config_entry: MockConfigEntry,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """A device the router calls active but shows no link for goes away."""
+    """A device the router calls active but the network map lacks goes away."""
     mock_config_entry.add_to_hass(hass)
     entity = _enable(hass, mock_config_entry)
     await _setup(hass, mock_config_entry)
@@ -127,7 +127,9 @@ async def test_failed_poll_does_not_refresh_last_seen(
     await _setup(hass, mock_config_entry)
     assert hass.states.get(entity.entity_id).state == STATE_HOME
 
-    mock_client.get_hosts.side_effect = SmartHubError
+    mock_client.get_hosts.side_effect = ProtocolError(
+        "Network map lists no client devices"
+    )
     freezer.tick(CONSIDER_HOME_INTERVAL - timedelta(seconds=1))
     await _poll(hass, mock_config_entry)
     state = hass.states.get(entity.entity_id)
@@ -152,20 +154,20 @@ async def test_device_missing_from_router_expires(
     entity = _enable(hass, mock_config_entry)
     await _setup(hass, mock_config_entry)
 
-    _set_hosts(mock_client, Host(mac_address=OTHER_MAC, active=True))
+    _set_hosts(mock_client, Host(mac_address=OTHER_MAC, active=True, connected=True))
     freezer.tick(CONSIDER_HOME_INTERVAL + timedelta(seconds=1))
     await _poll(hass, mock_config_entry)
     assert hass.states.get(entity.entity_id).state == STATE_NOT_HOME
 
 
-async def test_duplicate_mac_prefers_active(
+async def test_duplicate_mac_prefers_online(
     hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
 ) -> None:
-    """If the router lists a MAC twice, the active record wins."""
+    """If the router lists a MAC twice, the online record wins."""
     _set_hosts(
         mock_client,
-        Host(mac_address=MAC, ip_address="10.0.0.1", active=True),
-        Host(mac_address=MAC, ip_address="10.0.0.2", active=False),
+        Host(mac_address=MAC, ip_address="10.0.0.1", active=True, connected=True),
+        Host(mac_address=MAC, ip_address="10.0.0.2", active=True, connected=False),
     )
     await _setup(hass, mock_config_entry)
 
@@ -195,8 +197,8 @@ async def test_new_device_added_on_poll(
 
     _set_hosts(
         mock_client,
-        Host(mac_address=MAC, active=True),
-        Host(mac_address=OTHER_MAC, active=True),
+        Host(mac_address=MAC, active=True, connected=True),
+        Host(mac_address=OTHER_MAC, active=True, connected=True),
     )
     await _poll(hass, mock_config_entry)
 
@@ -211,7 +213,9 @@ async def test_stale_cleanup_removes_only_disabled(
     ent_reg = er.async_get(hass)
     kept = _enable(hass, mock_config_entry, OTHER_MAC)
 
-    _set_hosts(mock_client, Host(mac_address="de:ad:be:ef:00:01", active=True))
+    _set_hosts(
+        mock_client, Host(mac_address="de:ad:be:ef:00:01", active=True, connected=True)
+    )
     await _poll(hass, mock_config_entry)
 
     assert ent_reg.async_get_entity_id("device_tracker", DOMAIN, MAC) is None
